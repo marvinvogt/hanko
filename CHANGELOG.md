@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Update url to 2.5.9 to fix [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592.html).
+- Update gix-config to 0.63.0, which no longer depends on heapless 0.8 ([RUSTSEC-2026-0574](https://rustsec.org/advisories/RUSTSEC-2026-0574.html) to [RUSTSEC-2026-0582](https://rustsec.org/advisories/RUSTSEC-2026-0582.html)).
 
 ### Internal
 
