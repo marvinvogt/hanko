@@ -55,12 +55,7 @@ impl Source for Gitlab {
             });
 
             let all_keys: Vec<ApiSshKey> = response.json().await?;
-            // Get just the signing keys and turn those into public keys.
-            let signing_keys = all_keys
-                .into_iter()
-                .filter(|key| key.usage_type.is_signing())
-                .map(PublicKey::from);
-            keys.extend(signing_keys);
+            keys.extend(all_keys.into_iter().filter_map(ApiSshKey::into_signing_key));
 
             match next_page {
                 Some(candidate) if candidate != current_url => {
@@ -106,40 +101,27 @@ fn handle_gitlab_errors(request_result: reqwest::Result<Response>) -> Result<Res
     Ok(response)
 }
 
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-enum ApiSshKeyUsage {
+#[derive(Debug, Deserialize)]
+#[serde(tag = "usage_type")]
+enum ApiSshKey {
     #[serde(rename = "auth")]
     Auth,
-    #[serde(rename = "signing")]
-    Signing,
-    #[serde(rename = "auth_and_signing")]
-    AuthAndSigning,
+    #[serde(rename = "signing", alias = "auth_and_signing")]
+    Signing {
+        key: String,
+        expires_at: Option<Timestamp>,
+    },
 }
 
-impl ApiSshKeyUsage {
-    /// Returns true if the key is used for signing.
-    pub fn is_signing(&self) -> bool {
-        matches!(
-            self,
-            ApiSshKeyUsage::Signing | ApiSshKeyUsage::AuthAndSigning
-        )
-    }
-}
-
-/// Intermediary representation of a [`PublicKey`] as returned by the GitLab API.
-#[derive(Debug, Deserialize)]
-struct ApiSshKey {
-    key: String,
-    expires_at: Option<Timestamp>,
-    usage_type: ApiSshKeyUsage,
-}
-
-impl From<ApiSshKey> for PublicKey {
-    fn from(api_key: ApiSshKey) -> Self {
-        PublicKey {
-            blob: api_key.key,
-            valid_after: None,
-            valid_before: api_key.expires_at,
+impl ApiSshKey {
+    fn into_signing_key(self) -> Option<PublicKey> {
+        match self {
+            Self::Auth => None,
+            Self::Signing { key, expires_at } => Some(PublicKey {
+                blob: key,
+                valid_after: None,
+                valid_before: expires_at,
+            }),
         }
     }
 }
