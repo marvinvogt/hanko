@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use chrono::{DateTime, FixedOffset};
+use jiff::Timestamp;
 use reqwest::{Client, Request, Response, StatusCode, Url};
 use serde::Deserialize;
 use tracing::{trace, warn};
@@ -130,7 +130,7 @@ impl ApiSshKeyUsage {
 #[derive(Debug, Deserialize)]
 struct ApiSshKey {
     key: String,
-    expires_at: Option<DateTime<FixedOffset>>,
+    expires_at: Option<Timestamp>,
     usage_type: ApiSshKeyUsage,
 }
 

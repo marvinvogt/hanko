@@ -1,6 +1,5 @@
 //! Benchmark writing allowed signers to file.
 #![allow(clippy::missing_panics_doc)]
-use chrono::{Local, TimeZone};
 use codspeed_criterion_compat::{Criterion, criterion_group, criterion_main};
 use hanko::allowed_signers::{Entry, File, PublicKey};
 
@@ -23,7 +22,7 @@ pub fn criterion_benchmark(c: &mut Criterion) {
                 vec!["ian.malcom@acme.corp".to_string()],
                 PublicKey{
                     blob: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWtK6WxXw7NVhbn6fTQ0dECF8y98fahSIsqKMh+sSo9".to_string(),
-                    valid_after: Some(Local.with_ymd_and_hms(2024, 4, 11, 22, 00, 00).unwrap().into()),
+                    valid_after: Some("2024-04-11T22:00:00Z".parse().unwrap()),
                     valid_before: None
                 }
             ),
@@ -32,7 +31,7 @@ pub fn criterion_benchmark(c: &mut Criterion) {
                 PublicKey{
                     blob: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHDGMF+tZQL3dcr1arPst+YP8v33Is0kAJVvyTKrxMw".to_string(),
                     valid_after: None,
-                    valid_before: Some(Local.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).unwrap().into()),
+                    valid_before: Some("2030-01-01T00:00:00Z".parse().unwrap()),
                 }
             ),
         ],
