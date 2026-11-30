@@ -1,7 +1,7 @@
 use std::{fmt::Debug, ops::Deref};
 
 use async_trait::async_trait;
-use chrono::{Local, TimeZone};
+use jiff::{Timestamp, tz::TimeZone};
 use reqwest::{Client, Request, Response, StatusCode, Url, header::HeaderMap};
 use serde::Deserialize;
 use tracing::{trace, warn};
@@ -124,15 +124,14 @@ fn log_ratelimit(headers: &HeaderMap) -> Result<()> {
     if let (Some(ratelimit_remaining), Some(ratelimit_reset)) =
         (ratelimit_remaining, ratelimit_reset)
     {
-        let ratelimit_reset = Local
-            .timestamp_opt(ratelimit_reset, 0)
-            .single()
-            .ok_or_else(|| {
+        let ratelimit_reset = Timestamp::from_second(ratelimit_reset)
+            .map_err(|err| {
                 Error::ResponseError(ResponseError::MalformedResponseHeader {
                     name: "x-ratelimit-reset".into(),
-                    msg: format!("value {ratelimit_reset} does not map to a unique instant"),
+                    msg: format!("value {ratelimit_reset} is not a valid timestamp: {err}"),
                 })
-            })?;
+            })?
+            .to_zoned_datetime(TimeZone::system());
 
         trace!(
             ?ratelimit_remaining,

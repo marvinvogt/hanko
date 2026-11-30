@@ -8,7 +8,7 @@ use std::{
     path::PathBuf,
 };
 
-use chrono::{DateTime, FixedOffset};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 use tracing::trace;
@@ -85,13 +85,12 @@ impl fmt::Display for Entry {
     /// # Examples
     /// ```
     /// # use hanko::allowed_signers::{Entry, PublicKey};
-    /// # use chrono::{TimeZone, Utc};
     /// let signer = Entry {
     ///     principals: vec!["cwoods@universal.exports".to_string()],
     ///     key: PublicKey {
     ///         blob: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHDGMF+tZQL3dcr1arPst+YP8v33Is0kAJVvyTKrxMw".to_string(),
     ///         valid_after: None,
-    ///         valid_before: Some(Utc.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).unwrap().into())
+    ///         valid_before: Some("2030-01-01T00:00:00Z".parse().unwrap())
     ///     }
     /// };
     /// assert_eq!(signer.to_string(), "cwoods@universal.exports valid-before=20300101000000Z ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHDGMF+tZQL3dcr1arPst+YP8v33Is0kAJVvyTKrxMw");
@@ -102,18 +101,10 @@ impl fmt::Display for Entry {
         write!(f, "{}", self.principals.join(","))?;
 
         if let Some(valid_after) = self.key.valid_after {
-            write!(
-                f,
-                " valid-after={}Z",
-                valid_after.to_utc().format(TIMESTAMP_FMT)
-            )?;
+            write!(f, " valid-after={}Z", valid_after.strftime(TIMESTAMP_FMT))?;
         }
         if let Some(valid_before) = self.key.valid_before {
-            write!(
-                f,
-                " valid-before={}Z",
-                valid_before.to_utc().format(TIMESTAMP_FMT)
-            )?;
+            write!(f, " valid-before={}Z", valid_before.strftime(TIMESTAMP_FMT))?;
         }
 
         write!(f, " {}", self.key.blob)
@@ -124,14 +115,13 @@ impl fmt::Display for Entry {
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PublicKey {
     pub blob: String,
-    pub valid_after: Option<DateTime<FixedOffset>>,
-    pub valid_before: Option<DateTime<FixedOffset>>,
+    pub valid_after: Option<Timestamp>,
+    pub valid_before: Option<Timestamp>,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{TimeZone as _, Utc};
     use rstest::*;
     use std::fs;
 
@@ -153,7 +143,7 @@ mod tests {
             principals: vec!["ian.malcom@acme.corp".to_string()],
             key: PublicKey {
                 blob: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWtK6WxXw7NVhbn6fTQ0dECF8y98fahSIsqKMh+sSo9".to_string(),
-                valid_after: Some(Utc.with_ymd_and_hms(2024, 4, 11, 22, 00, 00).unwrap().into()),
+                valid_after: Some("2024-04-11T22:00:00Z".parse().unwrap()),
                 valid_before: None
             }
         }
@@ -166,7 +156,7 @@ mod tests {
             key: PublicKey {
                 blob: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHDGMF+tZQL3dcr1arPst+YP8v33Is0kAJVvyTKrxMw".to_string(),
                 valid_after: None,
-                valid_before: Some(Utc.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).unwrap().into())
+                valid_before: Some("2030-01-01T00:00:00Z".parse().unwrap())
             }
         }
     }
