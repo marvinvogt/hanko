@@ -1,7 +1,7 @@
 //! Ensure correct behavior of the update subcommand.
 use assert_cmd::cargo::cargo_bin_cmd;
 use httpmock::prelude::*;
-use indoc::{formatdoc, indoc};
+use indoc::{formatdoc, indoc, writedoc};
 #[cfg(target_family = "unix")]
 use predicates::prelude::*;
 use rstest::*;
@@ -69,6 +69,11 @@ fn mock_gitlab_server() -> MockServer {
                         "expires_at": null,
                         "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGtQUDZWhs8k/cZcykMkaoX7ZE7DXld8TP79HyddMVTS John Doe (gitlab.com)",
                         "usage_type": "auth_and_signing"
+                    },
+                    {
+                        "key": "ssh-ed25519 auth-only",
+                        "expires_at": "9999-12-31T23:59:59Z",
+                        "usage_type": "auth"
                     }
                 ]
             ),
@@ -150,6 +155,52 @@ fn update_writes_expected_allowed_signers(
     let content = std::fs::read_to_string(allowed_signers.path()).unwrap();
 
     assert_eq!(content, expected_content);
+}
+
+#[rstest]
+#[case("signing")]
+#[case("auth_and_signing")]
+fn invalid_signing_key_expiry_preserves_existing_file(#[case] usage_type: &str) {
+    let server = MockServer::start();
+    server.mock(|when, then| {
+        when.method(GET).path("/api/v4/users/ernie/keys");
+        then.status(200).json_body(json!([{
+            "key": "ssh-ed25519 signing-key",
+            "expires_at": "9999-12-31T23:59:59Z",
+            "usage_type": usage_type
+        }]));
+    });
+    let mut config = NamedTempFile::new().unwrap();
+    writedoc!(
+        config,
+        r#"
+        signers = [{{ name = "ernie", principals = ["ernie@muppets.com"], sources = ["mock"] }}]
+        [[sources]]
+        name = "mock"
+        provider = "gitlab"
+        url = "{}"
+    "#,
+        server.base_url()
+    )
+    .unwrap();
+    let mut allowed_signers = NamedTempFile::new().unwrap();
+    allowed_signers.write_all(b"previous contents\n").unwrap();
+
+    cargo_bin_cmd!()
+        .arg("--config")
+        .arg(config.path())
+        .arg("--file")
+        .arg(allowed_signers.path())
+        .arg("update")
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "invalid response, body is invalid",
+        ));
+    assert_eq!(
+        std::fs::read(allowed_signers.path()).unwrap(),
+        b"previous contents\n"
+    );
 }
 
 /// When no entries are collected and the allowed signers file already exists,
