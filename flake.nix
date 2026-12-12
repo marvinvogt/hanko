@@ -15,6 +15,15 @@
         rustToolchain =
           pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
 
+        # The build toolchain plus what editors need: the standard library's
+        # source and a matching rust-analyzer. `override` replaces the file's
+        # components, so they are read back and extended.
+        devToolchain = rustToolchain.override {
+          extensions =
+            (builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain.components
+            ++ [ "rust-src" "rust-analyzer" ];
+        };
+
         gitRev = self.shortRev or null;
 
         build = import ./nix/build.nix { inherit pkgs crane rustToolchain gitRev; };
@@ -29,8 +38,8 @@
         packages = {
           hanko              = build.packages.${build.defaultTarget};
           default            = build.packages.${build.defaultTarget};
-          rust-toolchain     = rustToolchain;
-          rust-analyzer      = pkgs.rust-analyzer;
+          rust-toolchain     = devToolchain;
+          nix-direnv         = pkgs.nix-direnv;
           release-artifacts  = packaging.releaseArtifacts;
           release-containers = packaging.releaseContainers;
         } // build.packages
@@ -43,8 +52,7 @@
 
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
-            rustToolchain
-            rust-analyzer
+            devToolchain
             cargo-deny
             git
             just
